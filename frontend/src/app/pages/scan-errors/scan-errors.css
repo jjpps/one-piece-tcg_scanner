@@ -70,17 +70,13 @@
   padding: 0.75rem;
 }
 
+/* Mesma proporção da tela de revisão; contain mostra a foto inteira (o código precisa ficar visível). */
 .image-zoom-container img {
   display: block;
   width: 100%;
-  height: 260px;
-  object-fit: cover;
-}
-
-.image-zoom-container img {
-  display: block;
-  width: 100%;
-  height: auto;
+  aspect-ratio: 2.5 / 3.5;
+  object-fit: contain;
+  background: #f1f3f5;
 }
 
 .zoom-preview {

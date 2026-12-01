@@ -23,3 +23,9 @@ Ter pelo menos uma unidade da carta no estoque. A quantidade acima de um não mu
 
 **Completude**
 A porcentagem de uma coleção que o usuário possui: cartas possuídas dividido pelo total de cartas da coleção.
+
+**Captura**
+A foto de uma única carta tirada pelo aplicativo móvel, já recortada e padronizada. Difere da foto enviada por upload de arquivo, que chega sem padronização.
+
+**Lote de capturas**
+As capturas tiradas na sessão atual que ainda não foram enviadas. Esvazia ao enviar e se perde se o aplicativo for fechado antes do envio.
