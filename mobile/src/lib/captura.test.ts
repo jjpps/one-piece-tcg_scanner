@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict';
 import {
   ASPECTO_CARTA,
+  INTERVALO_AUTO_S,
   inclinacaoGraus,
   maiorTamanho43,
   molduraNaPreview,
   parado,
   nomeCaptura,
+  passoAuto,
   recorteNaFoto,
 } from './captura.ts';
 
@@ -55,6 +57,28 @@ assert.equal(parado([...leituras.slice(0, 2), { x: 0.1, y: 0.01, z: 1 }, ...leit
 assert.equal(maiorTamanho43(['1920x1080', '4000x3000', '2592x1944', '4080x2296', 'x']), '4000x3000');
 assert.equal(maiorTamanho43(['1920x1080']), undefined);
 assert.equal(maiorTamanho43([]), undefined);
+
+// captura automática: 10 passos até disparar, e reinicia a contagem
+let est = { restante: INTERVALO_AUTO_S, disparar: false };
+let disparos = 0;
+for (let i = 0; i < INTERVALO_AUTO_S; i++) {
+  est = passoAuto(est.restante, true);
+  if (est.disparar) disparos++;
+}
+assert.equal(disparos, 1);
+assert.equal(est.restante, INTERVALO_AUTO_S);
+// no 9º passo ainda não dispara
+assert.equal(passoAuto(2, true).disparar, false);
+assert.equal(passoAuto(1, true).disparar, true);
+// celular torto ou balançando: espera em 0 sem disparar e sem pular a captura
+assert.deepEqual(passoAuto(1, false), { restante: 0, disparar: false });
+assert.deepEqual(passoAuto(0, false), { restante: 0, disparar: false });
+// ficou pronto depois de esperar: dispara no passo seguinte e reinicia
+assert.deepEqual(passoAuto(0, true), { restante: INTERVALO_AUTO_S, disparar: true });
+
+// intervalo configurável: reinicia com o valor escolhido
+assert.deepEqual(passoAuto(1, true, 4), { restante: 4, disparar: true });
+assert.deepEqual(passoAuto(5, true, 4), { restante: 4, disparar: false });
 
 // nome único e ordenável
 assert.equal(nomeCaptura(new Date(2026, 10, 27, 15, 30, 12), 1), 'cap_20261127_153012_001.jpg');

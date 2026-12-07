@@ -69,6 +69,25 @@ export function maiorTamanho43(tamanhos: string[]): string | undefined {
   return melhor?.texto;
 }
 
+export const INTERVALO_AUTO_S = 10;
+
+/**
+ * Um passo (1 s) da captura automática. Quando a contagem chega a 0 só dispara se o celular estiver
+ * reto e parado; senão espera em 0 e dispara assim que ficar pronto (não pula a captura).
+ */
+export const INTERVALO_MIN_S = 3; // disparo + recorte levam ~1 s; abaixo disso a contagem não fecha
+export const INTERVALO_MAX_S = 60;
+
+export function passoAuto(
+  restante: number,
+  pronto: boolean,
+  intervalo = INTERVALO_AUTO_S,
+): { restante: number; disparar: boolean } {
+  const r = Math.max(0, restante - 1);
+  if (r === 0 && pronto) return { restante: intervalo, disparar: true };
+  return { restante: r, disparar: false };
+}
+
 /** cap_AAAAMMDD_HHMMSS_NNN.jpg, único por captura. */
 export function nomeCaptura(data: Date, n: number): string {
   const p = (v: number, t = 2) => String(v).padStart(t, '0');
