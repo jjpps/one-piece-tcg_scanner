@@ -156,21 +156,28 @@ export class ScanErrors {
   }
 
   private updateZoomStyle(event: MouseEvent): void {
-    const currentTarget = event.currentTarget as HTMLElement | null;
-    if (!currentTarget || !this.zoomImageSrc) {
+    const img = event.currentTarget as HTMLImageElement | null;
+    if (!img || !this.zoomImageSrc) {
       return;
     }
 
-    const rect = currentTarget.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    const positionX = Math.max(0, Math.min(100, (x / rect.width) * 100));
-    const positionY = Math.max(0, Math.min(100, (y / rect.height) * 100));
+    const rect = img.getBoundingClientRect();
+    // Com object-fit: contain a foto não preenche a caixa: usa só a área realmente desenhada.
+    const escala =
+      img.naturalWidth && img.naturalHeight
+        ? Math.min(rect.width / img.naturalWidth, rect.height / img.naturalHeight)
+        : 1;
+    const w = img.naturalWidth ? img.naturalWidth * escala : rect.width;
+    const h = img.naturalHeight ? img.naturalHeight * escala : rect.height;
+    const x = event.clientX - rect.left - (rect.width - w) / 2;
+    const y = event.clientY - rect.top - (rect.height - h) / 2;
+    const positionX = Math.max(0, Math.min(100, (x / w) * 100));
+    const positionY = Math.max(0, Math.min(100, (y / h) * 100));
 
     this.zoomStyle = {
       'background-image': `url(${this.zoomImageSrc})`,
       'background-position': `${positionX}% ${positionY}%`,
-      'background-size': `${rect.width * this.zoomScale}px ${rect.height * this.zoomScale}px`,
+      'background-size': `${w * this.zoomScale}px ${h * this.zoomScale}px`,
     };
   }
 

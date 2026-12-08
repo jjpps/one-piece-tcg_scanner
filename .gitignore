@@ -3904,3 +3904,6 @@ backend/venv/lib/python3.12/site-packages/werkzeug-3.1.8.dist-info/METADATA
 backend/venv/lib/python3.12/site-packages/werkzeug-3.1.8.dist-info/RECORD
 backend/venv/lib/python3.12/site-packages/werkzeug-3.1.8.dist-info/WHEEL
 backend/venv/lib/python3.12/site-packages/werkzeug-3.1.8.dist-info/licenses/LICENSE.txt
+
+# app móvel: ícones e splash do Expo precisam ir para o repositório
+!mobile/assets/*.png
