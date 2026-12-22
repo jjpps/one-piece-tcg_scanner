@@ -40,7 +40,7 @@ def upload_images():
         file.save(filepath)
         uploaded.append(file.filename)
     
-    processor.start_processing(IMAGES_FOLDER)
+    processor.start_processing(IMAGES_FOLDER, uploaded)
 
     return jsonify({
         "uploaded": uploaded,
