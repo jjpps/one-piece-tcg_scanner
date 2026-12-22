@@ -8,6 +8,7 @@ from image_tools import ocr_processor
 from services.tcg_api_client import get_card_by_code
 from repositories.cards_repository import card_exists, get_card_data_by_code
 from config import PROCESS_WORKERS
+from queue_lock import json_lock
 import json
 ERROR_IMAGES_FOLDER = 'images_with_errors'
 
@@ -69,13 +70,19 @@ def _processar_um_arquivo(file_path):
     return None
 
 
-def start_processing(folder_path):
+def start_processing(folder_path, filenames=None):
+    """Processa `filenames` dentro de folder_path; sem filenames, a pasta toda.
+
+    O /upload passa so os arquivos novos: as imagens que ja estao na fila de
+    revisao continuam em folder_path e nao podem ser reprocessadas.
+    """
 
     def worker():
         allowed_extensions = ('.png', '.jpg', '.jpeg')
+        candidatos = os.listdir(folder_path) if filenames is None else filenames
         files = [
             os.path.join(folder_path, f)
-            for f in os.listdir(folder_path)
+            for f in candidatos
             if f.lower().endswith(allowed_extensions)
         ]
 
@@ -103,15 +110,15 @@ def start_processing(folder_path):
                     localCards.append(resultado)
                 with status_lock:
                     processing_status["current"] = index
-        existing_data = []
-        if os.path.exists('processed_cards.json'):
-            with open('processed_cards.json', 'r', encoding='utf-8') as f:
-                existing_data = json.load(f)
         new_data = [card.__dict__ for card in localCards]
-        combined_data = existing_data + new_data
-        string_json = json.dumps(combined_data, ensure_ascii=False)
-        with open('processed_cards.json', 'w', encoding='utf-8') as f:
-            f.write(string_json)        
+        with json_lock:
+            existing_data = []
+            if os.path.exists('processed_cards.json'):
+                with open('processed_cards.json', 'r', encoding='utf-8') as f:
+                    existing_data = json.load(f)
+            string_json = json.dumps(existing_data + new_data, ensure_ascii=False)
+            with open('processed_cards.json', 'w', encoding='utf-8') as f:
+                f.write(string_json)
 
         with status_lock:
             processing_status["processing"] = False

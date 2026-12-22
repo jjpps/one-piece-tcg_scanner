@@ -6,6 +6,7 @@ from typing import List
 from dtos.local_card_dto import LocalCard
 from repositories.cards_repository import add_card_quantity, save_to_db, card_exists
 from services.tcg_api_client import get_card_by_code
+from queue_lock import json_lock
 
 
 # the path to processed_cards.json is relative to this services directory's parent (backend)
@@ -46,42 +47,50 @@ def get_local_cards_as_dicts() -> List[dict]:
 
 def approve_card(card: LocalCard) -> bool:   
     print(f"Approving card: {card.card_name} (ID: {card.card_set_id})")
-    with DATA_FILE.open("r", encoding="utf-8") as f:
-        data = json.load(f)
-    for item in data:
-        if item.get("local_imagem") == card.local_imagem:
-            if card_exists(item.get("card_set_id")):
-                add_card_quantity(item.get("card_set_id"))
-            else:
-                api_card = get_card_by_code(item.get("card_set_id"))
-                if api_card:
-                    save_to_db(api_card)
-            image_filename = Path(card.local_imagem).name
-            file_path = Path(__file__).parent.parent / IMAGES_FOLDER / image_filename
-            if file_path.exists():
-                file_path.unlink()
-            _remover_recorte(item.get("cropped_imagem"))
-            data.remove(item)
-            with DATA_FILE.open("w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=4)
+    with json_lock:
+        with DATA_FILE.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        item = next((i for i in data if i.get("local_imagem") == card.local_imagem), None)
+        if item is None:
+            return True
+        # soma a quantidade uma unica vez, mesmo que existam duplicatas na fila
+        if card_exists(item.get("card_set_id")):
+            add_card_quantity(item.get("card_set_id"))
+        else:
+            api_card = get_card_by_code(item.get("card_set_id"))
+            if api_card:
+                save_to_db(api_card)
+        image_filename = Path(card.local_imagem).name
+        file_path = Path(__file__).parent.parent / IMAGES_FOLDER / image_filename
+        if file_path.exists():
+            file_path.unlink()
+        for dup in data:
+            if dup.get("local_imagem") == card.local_imagem:
+                _remover_recorte(dup.get("cropped_imagem"))
+        data = [i for i in data if i.get("local_imagem") != card.local_imagem]
+        with DATA_FILE.open("w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=4)
     return True
 
 def reprove_card(card: LocalCard) -> bool:
     print(f"Reproving card: {card.card_name} (ID: {card.card_set_id})")
-    with DATA_FILE.open("r", encoding="utf-8") as f:
-        data = json.load(f)
-    for item in data:
-        if item.get("local_imagem") == card.local_imagem:
-            # Move image to error folder with unique filename
-            image_filename = Path(card.local_imagem).name
-            file_path = Path(__file__).parent.parent / IMAGES_FOLDER / image_filename
-            if file_path.exists():
-                file_ext = os.path.splitext(str(file_path))[1]
-                unique_filename = f"{uuid.uuid4()}{file_ext}"
-                new_path = Path(__file__).parent.parent / ERROR_IMAGES_FOLDER / unique_filename
-                os.rename(str(file_path), str(new_path))
-            _remover_recorte(item.get("cropped_imagem"))
-            data.remove(item)
-            with DATA_FILE.open("w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=4)
+    with json_lock:
+        with DATA_FILE.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        matches = [i for i in data if i.get("local_imagem") == card.local_imagem]
+        if not matches:
+            return True
+        # Move image to error folder with unique filename
+        image_filename = Path(card.local_imagem).name
+        file_path = Path(__file__).parent.parent / IMAGES_FOLDER / image_filename
+        if file_path.exists():
+            file_ext = os.path.splitext(str(file_path))[1]
+            unique_filename = f"{uuid.uuid4()}{file_ext}"
+            new_path = Path(__file__).parent.parent / ERROR_IMAGES_FOLDER / unique_filename
+            os.rename(str(file_path), str(new_path))
+        for dup in matches:
+            _remover_recorte(dup.get("cropped_imagem"))
+        data = [i for i in data if i.get("local_imagem") != card.local_imagem]
+        with DATA_FILE.open("w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=4)
     return True
